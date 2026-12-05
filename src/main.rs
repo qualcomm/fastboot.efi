@@ -59,7 +59,7 @@ fn signal_usb_controller_init() -> Result {
             Tpl::CALLBACK,
             Some(dummy_callback),
             None,
-            Some(NonNull::from(&QCOM_INIT_USB_CONTROLLER_GUID)),
+            Some(&QCOM_INIT_USB_CONTROLLER_GUID),
         )?
     };
     boot::signal_event(&event)?;

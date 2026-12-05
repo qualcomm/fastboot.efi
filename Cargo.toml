@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 log = "0.4"
-miniz_oxide = "0.8.9"
-uefi = { version = "0.35", features = ["alloc", "global_allocator", "logger", "panic_handler"] }
-uefi-raw = "0.11.0"
+miniz_oxide = "0.9"
+uefi = { version = "0.41", features = ["alloc", "global_allocator", "logger", "panic_handler"] }
+uefi-raw = "0.17"
 uguid = "2.2.0"
