@@ -274,6 +274,9 @@ pub enum EfiUsbDeviceEvent {
     Connected,
     Disconnected,
     OutData(&'static [u8]),
+    /// A transfer on the OUT endpoint ended without data, e.g. it was
+    /// cancelled by a bus reset, so it is no longer queued.
+    OutAborted,
 }
 
 #[allow(dead_code)]
@@ -352,10 +355,10 @@ impl EfiUsbDevice {
                         Ok(EfiUsbDeviceEvent::OutData(test))
                     }
                     (ENDPOINT_OUT, UsbDeviceTransferStatus::Cancelled) => {
-                        Ok(EfiUsbDeviceEvent::NoEvent)
+                        Ok(EfiUsbDeviceEvent::OutAborted)
                     }
                     (ENDPOINT_OUT, UsbDeviceTransferStatus::CompleteError) => {
-                        Ok(EfiUsbDeviceEvent::NoEvent)
+                        Ok(EfiUsbDeviceEvent::OutAborted)
                     }
                     (ENDPOINT_IN, UsbDeviceTransferStatus::Active) => {
                         Ok(EfiUsbDeviceEvent::NoEvent)

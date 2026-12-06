@@ -125,8 +125,11 @@ fn handle_download(usb_device: &ScopedProtocol<EfiUsbDevice>, size: usize) -> Re
 
         match event {
             usb_device::EfiUsbDeviceEvent::NoEvent => continue,
-            usb_device::EfiUsbDeviceEvent::Connected => todo!(),
+            // The receive buffer is already queued, so there is nothing to
+            // do if the host connects again.
+            usb_device::EfiUsbDeviceEvent::Connected => continue,
             usb_device::EfiUsbDeviceEvent::Disconnected => break,
+            usb_device::EfiUsbDeviceEvent::OutAborted => break,
             usb_device::EfiUsbDeviceEvent::OutData(data) => {
                 let dest_slice = &mut target_slice[offset..offset + data.len()];
                 dest_slice.copy_from_slice(data);
@@ -351,17 +354,33 @@ fn main() -> Status {
 
     let mut loaded_data: Option<&[u8]> = None;
 
+    // Whether a receive on the OUT endpoint is queued for command_buffer. The
+    // host can connect more than once, e.g. when the link is retrained, and
+    // queueing another transfer each time eventually fills the controller's
+    // transfer ring, and lets several transfers share command_buffer.
+    let mut command_queued = false;
+
     'message_loop: loop {
         let event = usb_device.handle_event().expect("handle_event failed");
 
         match event {
             usb_device::EfiUsbDeviceEvent::NoEvent => {}
             usb_device::EfiUsbDeviceEvent::Connected => {
-                usb_device
-                    .send(usb_device::ENDPOINT_OUT, 1024 * 1024, command_buffer)
-                    .expect("failed to queue command buffer");
+                if command_queued {
+                    info!("connected again, command buffer already queued");
+                } else {
+                    usb_device
+                        .send(usb_device::ENDPOINT_OUT, 1024 * 1024, command_buffer)
+                        .expect("failed to queue command buffer");
+                    command_queued = true;
+                }
+            }
+            usb_device::EfiUsbDeviceEvent::OutAborted => {
+                info!("command transfer aborted");
+                command_queued = false;
             }
             usb_device::EfiUsbDeviceEvent::OutData(data) => {
+                command_queued = false;
                 let request = core::str::from_utf8(data).unwrap();
 
                 if request.starts_with("download:") {
@@ -405,6 +424,7 @@ fn main() -> Status {
                 usb_device
                     .send(usb_device::ENDPOINT_OUT, 1024 * 1024, command_buffer)
                     .expect("failed to queue command buffer");
+                command_queued = true;
             }
             _ => info!("{:#?}", event),
         };
